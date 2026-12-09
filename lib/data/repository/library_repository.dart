@@ -132,6 +132,9 @@ class ChapterVocabularyStats {
   final int known;
   final int learning;
   final int total;
+
+  /// Saved words that are neither known nor learning yet.
+  int get unseen => total - known - learning;
 }
 
 class VocabularyStats {

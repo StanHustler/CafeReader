@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,16 +6,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../core/database/app_database.dart';
 import '../../core/design/app_theme.dart';
-
-import 'dart:math' as math;
-
 import '../../core/design/common_widgets.dart';
 import '../../core/design/page_layout.dart';
 import '../../core/design/page_pager.dart';
 import '../../core/design/subpage.dart';
 import '../../data/repository/library_repository.dart';
 import '../reader/reader_screen.dart';
-import 'import_export_flow.dart';
+
+/// Width of the index rail the chapter numbers sit in.
+const double _chapterNumberWidth = 34;
 
 class BookDetailPage extends ConsumerStatefulWidget {
   const BookDetailPage({super.key, required this.bookId});
@@ -31,13 +30,13 @@ class _BookDetailPageState extends ConsumerState<BookDetailPage> {
   int _chapterPage = 0;
 
   /// One chapter row plus its divider.
-  static const double _chapterRowExtent = 65;
+  static const double _chapterRowExtent = 64;
 
   /// Space kept clear at the bottom for the floating pager.
   static const double _pagerRoom = 64;
 
   /// Room for the Chapters heading above the rows.
-  static const double _chapterHeaderRoom = 64;
+  static const double _chapterHeaderRoom = 44;
 
   @override
   Widget build(BuildContext context) {
@@ -65,39 +64,18 @@ class _BookDetailPageState extends ConsumerState<BookDetailPage> {
               .clamp(0.0, 1.0);
 
     return SubpageScaffold(
-      title: book?.title ?? 'Book details',
-      style: SubpageHeaderStyle.compact,
+      title: 'Home',
       scrollable: false,
+      // The header sits on the same column as the book summary below, exactly
+      // like the home library header does.
+      headerInColumn: true,
       actions: [
-        if (book != null) ...[
+        if (book != null)
           IconButton(
-            tooltip: 'Export book',
-            onPressed: () => _exportBook(context, ref, book.title),
-            icon: const Icon(Icons.ios_share_outlined, size: 20),
+            tooltip: 'Remove book',
+            onPressed: () => _removeBook(context, ref, book),
+            icon: const Icon(Icons.delete_outline_rounded, size: 20),
           ),
-          PopupMenuButton<String>(
-            tooltip: 'Book options',
-            iconSize: 20,
-            onSelected: (value) async {
-              if (value == 'delete') {
-                final confirmed = await confirmAction(
-                  context,
-                  title: 'Remove “${book.title}”?',
-                  message: 'The book and its word index will be removed from this library. Your global vocabulary states are kept.',
-                  confirmLabel: 'Remove book',
-                  destructive: true,
-                );
-                if (confirmed) {
-                  await ref.read(libraryRepositoryProvider).deleteBook(book.id);
-                  if (context.mounted) Navigator.pop(context);
-                }
-              }
-            },
-            itemBuilder: (context) => const [
-              PopupMenuItem(value: 'delete', child: Text('Remove book')),
-            ],
-          ),
-        ],
       ],
       child: bookAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -140,8 +118,6 @@ class _BookDetailPageState extends ConsumerState<BookDetailPage> {
       builder: (context, constraints) {
         final column = PageColumn.fit(constraints.maxWidth);
         final horizontal = column.contentInset;
-        final contentWidth = column.contentWidth;
-        final narrow = contentWidth < 620;
         return Padding(
           padding: EdgeInsets.fromLTRB(
             horizontal,
@@ -152,33 +128,15 @@ class _BookDetailPageState extends ConsumerState<BookDetailPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // The summary keeps its natural proportions but is capped so the
-              // chapter browser always has room to breathe.
-              Flexible(
-                fit: FlexFit.loose,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: constraints.maxHeight * 0.52,
-                  ),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.topLeft,
-                    child: SizedBox(
-                      width: contentWidth,
-                      child: _BookHero(
-                        book: book,
-                        stats: stats,
-                        overall: overall,
-                        chapterCount: chapters.length,
-                        hasProgress: hasProgress,
-                        onRead: () => _openReader(context),
-                        onAbout: hasDescription
-                            ? () => _showAbout(context, description)
-                            : null,
-                      ),
-                    ),
-                  ),
-                ),
+              _BookHero(
+                book: book,
+                stats: stats,
+                overall: overall,
+                hasProgress: hasProgress,
+                onRead: () => _openReader(context),
+                onAbout: hasDescription
+                    ? () => _showAbout(context, description)
+                    : null,
               ),
               const SizedBox(height: 18),
               Expanded(
@@ -223,23 +181,21 @@ class _BookDetailPageState extends ConsumerState<BookDetailPage> {
                       body = Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          SectionHeader(
+                          const SectionHeader(
                             title: 'Chapters',
-                            subtitle:
-                                '$start–$end of ${chapters.length} · '
-                                'vocabulary updates live',
-                            action: narrow ? null : const StatusLegend(),
+                            action: StatusLegend(),
                           ),
-                          Align(
-                            alignment: Alignment.topCenter,
-                            child: Container(
-                              width: double.infinity,
-                              decoration: BoxDecoration(
-                                color: palette.surface,
-                                borderRadius: BorderRadius.circular(18),
-                                border: Border.all(color: palette.line),
+                          Container(
+                            decoration: BoxDecoration(
+                              color: palette.surface,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(color: palette.line),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
                               ),
-                              clipBehavior: Clip.antiAlias,
                               child: Column(
                                 children: [
                                   for (
@@ -264,6 +220,7 @@ class _BookDetailPageState extends ConsumerState<BookDetailPage> {
                                           if (index < pageChapters.length - 1)
                                             Divider(
                                               height: 1,
+                                              indent: _chapterNumberWidth + 14,
                                               color: palette.line,
                                             ),
                                         ],
@@ -336,24 +293,23 @@ class _BookDetailPageState extends ConsumerState<BookDetailPage> {
     );
   }
 
-  Future<void> _exportBook(
+  Future<void> _removeBook(
     BuildContext context,
     WidgetRef ref,
-    String title,
+    Book book,
   ) async {
-    final artifact = await createBackupWithProgress(
+    final confirmed = await confirmAction(
       context,
-      ref,
-      bookId: widget.bookId,
+      title: 'Remove “${book.title}”?',
+      message:
+          'The book and its word index will be removed from this library. '
+          'Your global vocabulary states are kept.',
+      confirmLabel: 'Remove book',
+      destructive: true,
     );
-    if (artifact != null && context.mounted) {
-      final cleaned = title.replaceAll(RegExp(r'[<>:"/\\|?*]'), '').trim();
-      await saveFileWithPicker(
-        context,
-        File(artifact.path),
-        suggestedName: '${cleaned.isEmpty ? 'CafeReader book' : cleaned}.cfr',
-      );
-    }
+    if (!confirmed) return;
+    await ref.read(libraryRepositoryProvider).deleteBook(book.id);
+    if (context.mounted) Navigator.pop(context);
   }
 }
 
@@ -362,7 +318,6 @@ class _BookHero extends StatelessWidget {
     required this.book,
     required this.stats,
     required this.overall,
-    required this.chapterCount,
     required this.hasProgress,
     required this.onRead,
     this.onAbout,
@@ -371,7 +326,6 @@ class _BookHero extends StatelessWidget {
   final Book book;
   final ChapterVocabularyStats stats;
   final double overall;
-  final int chapterCount;
   final bool hasProgress;
   final VoidCallback onRead;
   final VoidCallback? onAbout;
@@ -379,191 +333,161 @@ class _BookHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = CafePalette.of(context);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final narrow = constraints.maxWidth < 620;
-        final cover = BookCover(
-          book: book,
-          width: narrow ? 96 : 142,
-          height: narrow ? 144 : 213,
-          borderRadius: 12,
-        );
-        final info = Column(
+    final theme = Theme.of(context);
+    final readButton = FilledButton.icon(
+      onPressed: onRead,
+      icon: const Icon(Icons.menu_book_outlined, size: 18),
+      label: Text(hasProgress ? 'Continue reading' : 'Start reading'),
+    );
+    final aboutButton = onAbout == null
+        ? null
+        : TextButton.icon(
+            onPressed: onAbout,
+            icon: const Icon(Icons.info_outline, size: 16),
+            label: const Text('About this book'),
+          );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (!narrow)
-              Text(book.title, style: Theme.of(context).textTheme.displaySmall),
-            if (!narrow) const SizedBox(height: 6),
-            if (!narrow)
-              Text(
-                book.author ?? 'Unknown author',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: palette.inkMuted,
-                  fontWeight: FontWeight.w400,
-                ),
-              ),
-            if (!narrow) const SizedBox(height: 14),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _MetaChip(label: book.format.toUpperCase()),
-                _MetaChip(label: '$chapterCount chapters'),
-                _MetaChip(label: '${formatCount(stats.total)} saved words'),
-                _MetaChip(label: '${(overall * 100).round()}% read'),
-              ],
-            ),
-            const SizedBox(height: 20),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(999),
-              child: LinearProgressIndicator(
-                value: overall,
-                minHeight: 6,
-                backgroundColor: palette.surfaceMuted,
-              ),
-            ),
-            const SizedBox(height: 10),
-            StatusBar(stats: stats),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                _CountLabel(
-                  color: palette.ink,
-                  label: 'Known',
-                  count: stats.known,
-                ),
-                const SizedBox(width: 12),
-                _CountLabel(
-                  color: palette.ink,
-                  label: 'Learning',
-                  count: stats.learning,
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton.icon(
-                  onPressed: onRead,
-                  icon: const Icon(Icons.menu_book_outlined, size: 18),
-                  label: Text(
-                    hasProgress ? 'Continue reading' : 'Start reading',
-                  ),
-                ),
-                if (onAbout != null)
-                  TextButton.icon(
-                    onPressed: onAbout,
-                    icon: const Icon(Icons.info_outline, size: 17),
-                    label: const Text('About this book'),
-                  ),
-              ],
-            ),
-          ],
-        );
-        if (narrow) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+            BookCover(book: book, width: 72, height: 108, borderRadius: 10),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  cover,
-                  const SizedBox(width: 18),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          book.title,
-                          maxLines: 4,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.headlineMedium,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          book.author ?? 'Unknown author',
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(color: palette.inkMuted),
-                        ),
-                      ],
+                  Text(
+                    book.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.headlineSmall,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    book.author ?? 'Unknown author',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: palette.inkMuted,
                     ),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      readButton,
+                      ?aboutButton,
+                    ],
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
-              info,
-            ],
-          );
-        }
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            cover,
-            const SizedBox(width: 28),
-            Expanded(child: info),
+            ),
           ],
-        );
-      },
+        ),
+        const SizedBox(height: 18),
+        _BookStats(stats: stats, overall: overall),
+      ],
     );
   }
 }
 
-class _MetaChip extends StatelessWidget {
-  const _MetaChip({required this.label});
-  final String label;
+/// The full-width read/learning/known band under the book summary.
+///
+/// Three equal cells, each stacking a figure over its label, split by the same
+/// hairline the rest of the page uses.
+class _BookStats extends StatelessWidget {
+  const _BookStats({required this.stats, required this.overall});
+
+  final ChapterVocabularyStats stats;
+  final double overall;
 
   @override
   Widget build(BuildContext context) {
     final palette = CafePalette.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: palette.surfaceMuted,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: palette.line),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 10.5,
-          fontWeight: FontWeight.w600,
-          color: palette.inkMuted,
-          letterSpacing: 0.3,
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            Expanded(
+              child: _BookStat(
+                value: '${(overall * 100).round()}%',
+                label: 'Read',
+              ),
+            ),
+            _BookStatRule(color: palette.line),
+            Expanded(
+              child: _BookStat(
+                value: formatCount(stats.learning),
+                label: 'Learning',
+              ),
+            ),
+            _BookStatRule(color: palette.line),
+            Expanded(
+              child: _BookStat(
+                value: formatCount(stats.known),
+                label: 'Known',
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _CountLabel extends StatelessWidget {
-  const _CountLabel({
-    required this.color,
-    required this.label,
-    required this.count,
-  });
-  final Color color;
+class _BookStat extends StatelessWidget {
+  const _BookStat({required this.value, required this.label});
+
+  final String value;
   final String label;
-  final int count;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    final palette = CafePalette.of(context);
+    return Column(
       mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Container(
-          width: 7,
-          height: 7,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 4),
         Text(
-          '$label ${formatCount(count)}',
-          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600),
+          value,
+          style: TextStyle(
+            fontFamily: 'Literata',
+            fontSize: 21,
+            fontWeight: FontWeight.w700,
+            height: 1.1,
+            letterSpacing: -0.3,
+            color: palette.ink,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          label.toUpperCase(),
+          style: TextStyle(
+            fontSize: 9.5,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1.2,
+            color: palette.inkMuted,
+          ),
         ),
       ],
     );
+  }
+}
+
+class _BookStatRule extends StatelessWidget {
+  const _BookStatRule({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(width: 0.5, color: color);
   }
 }
 
@@ -575,89 +499,100 @@ class _ChapterRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = CafePalette.of(context);
+    final theme = Theme.of(context);
     final stats = chapter.stats;
     return InkWell(
       onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      hoverColor: palette.surfaceMuted,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(
           children: [
-            Container(
-              width: 36,
-              height: 36,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: palette.surfaceMuted,
-                borderRadius: BorderRadius.circular(9),
-              ),
+            SizedBox(
+              width: _chapterNumberWidth,
               child: Text(
-                '${chapter.chapterIndex + 1}',
+                '${chapter.chapterIndex + 1}'.padLeft(2, '0'),
                 style: TextStyle(
                   fontFamily: 'Literata',
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                   color: palette.inkMuted,
-                  fontSize: 13,
                 ),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     chapter.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleSmall
-                        ?.copyWith(fontWeight: FontWeight.w600),
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 7),
                   Row(
                     children: [
                       Expanded(child: StatusBar(stats: stats, height: 4)),
                       const SizedBox(width: 10),
-                      Text(
-                        chapter.hasProgress
-                            ? 'Page ${(chapter.pageIndex ?? 0) + 1}/${chapter.pageCount ?? 1}'
-                            : '${formatCount(stats.total)} saved',
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          color: palette.inkMuted,
-                        ),
+                      _ChapterTally(color: palette.ink, count: stats.known),
+                      const SizedBox(width: 8),
+                      _ChapterTally(
+                        color: palette.inkMuted,
+                        count: stats.learning,
                       ),
                     ],
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  '${formatCount(stats.known)} K',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    color: palette.ink,
-                  ),
-                ),
-                Text(
-                  '${formatCount(stats.learning)} L',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    color: palette.ink,
-                  ),
-                ),
-              ],
+            const SizedBox(width: 8),
+            Icon(
+              Icons.chevron_right_rounded,
+              color: palette.inkMuted,
+              size: 18,
             ),
-            const SizedBox(width: 4),
-            Icon(Icons.chevron_right, color: palette.inkMuted, size: 18),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The legend-dot plus number a chapter row shows next to its status bar.
+class _ChapterTally extends StatelessWidget {
+  const _ChapterTally({required this.color, required this.count});
+  final Color color;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = CafePalette.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 6,
+          height: 6,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          formatCount(count),
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w600,
+            color: palette.inkMuted,
+          ),
+        ),
+      ],
     );
   }
 }

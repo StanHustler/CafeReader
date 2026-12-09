@@ -6,7 +6,7 @@ import 'page_layout.dart';
 /// The three sizes of secondary-page header.
 ///
 /// * [compact] — a 44px toolbar for content-heavy pages that manage their own
-///   full-height body (book details, review sessions).
+///   full-height body (review sessions).
 /// * [standard] — the settings-section header: round back button and a medium
 ///   title.
 /// * [large] — a display title and optional subtitle, used when the page lives
@@ -185,11 +185,16 @@ class SubpageScaffold extends StatelessWidget {
     this.showBack = true,
     this.scrollable = true,
     this.headerPadding = const EdgeInsets.fromLTRB(8, 4, 8, 4),
+    this.headerInColumn = false,
     this.maxWidth = PageGeometry.maxWidth,
     this.backgroundColor,
   }) : assert(
          title != null || !showHeader,
          'A title is required when the scaffold draws its header.',
+       ),
+       assert(
+         !(scrollable && headerInColumn),
+         'Scrollable pages already place the header in the content column.',
        );
 
   final Widget child;
@@ -209,6 +214,13 @@ class SubpageScaffold extends StatelessWidget {
   final bool showBack;
   final bool scrollable;
   final EdgeInsetsGeometry headerPadding;
+
+  /// Whether the fixed header lines up with the shared content column.
+  ///
+  /// A non-scrollable body places its own content on [PageContent]. Set this
+  /// so the header sits on the same gutters and its controls line up with the
+  /// content below instead of hugging the window edge.
+  final bool headerInColumn;
   final double maxWidth;
   final Color? backgroundColor;
 
@@ -244,6 +256,22 @@ class SubpageScaffold extends StatelessWidget {
       );
     }
 
+    final Widget? headerSlot = header == null
+        ? null
+        : headerInColumn
+        ? PageContent(
+            // Same column as the body: [PageGeometry.top] on top, and a gap
+            // that reads like the title-to-content spacing on the home page.
+            padding: const EdgeInsets.fromLTRB(
+              PageGeometry.gutter,
+              PageGeometry.top,
+              PageGeometry.gutter,
+              12,
+            ),
+            child: header,
+          )
+        : Padding(padding: headerPadding, child: header);
+
     return Scaffold(
       backgroundColor: backgroundColor,
       body: SafeArea(
@@ -253,8 +281,7 @@ class SubpageScaffold extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (header != null)
-                Padding(padding: headerPadding, child: header),
+              ?headerSlot,
               Expanded(child: child),
             ],
           ),

@@ -100,7 +100,8 @@ bool FlutterWindow::OnCreate() {
         }
         if (method == "toggleMaximize") {
           if (window != nullptr) {
-            ShowWindow(window, IsZoomed(window) ? SW_RESTORE : SW_MAXIMIZE);
+            PostMessage(window, WM_SYSCOMMAND,
+                        IsZoomed(window) ? SC_RESTORE : SC_MAXIMIZE, 0);
           }
           result->Success();
           return;
@@ -327,6 +328,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       return 0;
     }
     case WM_SIZE:
+    case WM_WINDOWPOSCHANGED:
       NotifyWindowState();
       break;
     case WM_FONTCHANGE:
@@ -405,10 +407,6 @@ void FlutterWindow::NotifyWindowState() {
   }
   HWND hwnd = GetHandle();
   const bool maximized = hwnd != nullptr && IsZoomed(hwnd) != 0;
-  if (maximized == last_maximized_) {
-    return;
-  }
-  last_maximized_ = maximized;
   window_channel_->InvokeMethod(
       "maximizedChanged",
       std::make_unique<flutter::EncodableValue>(maximized));

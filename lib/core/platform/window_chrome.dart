@@ -74,7 +74,12 @@ abstract final class WindowChrome {
 
   static Future<void> minimize() => _invoke('minimize');
 
-  static Future<void> toggleMaximize() => _invoke('toggleMaximize');
+  /// Switches between maximized and restored, then re-reads the state so the
+  /// caption glyph is right even if the native change notice is missed.
+  static Future<void> toggleMaximize() async {
+    await _invoke('toggleMaximize');
+    await syncMaximized();
+  }
 
   static Future<void> close() => _invoke('close');
 
@@ -395,9 +400,14 @@ class _CaptionButtons extends StatelessWidget {
               key: ValueKey(maximized ? 'caption-restore' : 'caption-maximize'),
               label: maximized ? 'Restore' : 'Maximize',
               onTap: WindowChrome.toggleMaximize,
-              child: maximized
-                  ? _RestoreGlyph(color: palette.inkMuted)
-                  : _SquareGlyph(color: palette.inkMuted),
+              // The glyphs are stroked on container edges, so a half-pixel shift
+      // keeps the 1px lines crisp instead of blurred across two pixels.
+      child: Transform.translate(
+        offset: const Offset(0.5, 0.5),
+        child: maximized
+            ? _RestoreGlyph(color: palette.inkMuted)
+            : _SquareGlyph(color: palette.inkMuted),
+      ),
             ),
           ),
           _CaptionButton(
@@ -477,7 +487,10 @@ class _LineGlyph extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(width: 10, height: 1, color: color);
+    return Transform.translate(
+      offset: const Offset(0, 0.5),
+      child: Container(width: 10, height: 1, color: color),
+    );
   }
 }
 
@@ -507,8 +520,8 @@ class _RestoreGlyph extends StatelessWidget {
       child: Stack(
         children: [
           Positioned(
-            left: 2,
-            bottom: 0,
+            left: 0,
+            top: 0,
             child: Container(
               width: 8,
               height: 8,
@@ -519,12 +532,13 @@ class _RestoreGlyph extends StatelessWidget {
           ),
           Positioned(
             right: 0,
-            top: 0,
+            bottom: 0,
             child: Container(
               width: 8,
               height: 8,
               decoration: BoxDecoration(
-                color: Colors.transparent,
+                // Opaque so the front square masks the back one.
+                color: CafePalette.of(context).background,
                 border: Border.all(color: color, width: 1),
               ),
             ),

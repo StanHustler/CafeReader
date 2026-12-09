@@ -49,8 +49,6 @@ class FlutterWindow : public Win32Window {
   // Channel used by Dart to control the window chrome.
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       window_channel_;
-
-  bool last_maximized_ = false;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

@@ -382,7 +382,12 @@ class StatusBar extends StatelessWidget {
             if (stats.learning > 0)
               Expanded(
                 flex: stats.learning,
-                child: ColoredBox(color: palette.ink),
+                child: ColoredBox(color: palette.inkMuted),
+              ),
+            if (stats.unseen > 0)
+              Expanded(
+                flex: stats.unseen,
+                child: ColoredBox(color: palette.surfaceMuted),
               ),
           ],
         ),
@@ -404,7 +409,8 @@ class StatusLegend extends StatelessWidget {
       runSpacing: 6,
       children: [
         _LegendDot(color: palette.ink, label: 'Known'),
-        _LegendDot(color: palette.ink, label: 'Learning'),
+        _LegendDot(color: palette.inkMuted, label: 'Learning'),
+        _LegendDot(color: palette.surfaceMuted, label: 'New'),
       ],
     );
   }
