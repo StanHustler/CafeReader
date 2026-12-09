@@ -82,9 +82,9 @@ final wordMarkSettingsProvider = StreamProvider<WordMarkSettings>((ref) {
   return ref.watch(settingsRepositoryProvider).watchWordMarkSettings();
 });
 
-/// The app's light/dark appearance, shared by the shell and the reader.
-final appAppearanceProvider = StreamProvider<AppAppearance>((ref) {
-  return ref.watch(settingsRepositoryProvider).watchAppAppearance();
+/// The app's light/dark theme, shared by the shell and the reader.
+final appThemeProvider = StreamProvider<AppTheme>((ref) {
+  return ref.watch(settingsRepositoryProvider).watchAppTheme();
 });
 
 /// The library query and ordering that key [booksProvider].

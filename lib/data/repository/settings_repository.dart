@@ -129,19 +129,19 @@ class WordMarkSettings {
   });
 }
 
-/// The four appearance modes offered in Settings.
-enum AppAppearanceMode {
+/// The four theme modes offered in Settings.
+enum AppThemeMode {
   light('light', 'Day'),
   dark('dark', 'Night'),
   auto('auto', 'Auto'),
   eink('eink', 'E-ink');
 
-  const AppAppearanceMode(this.storageValue, this.label);
+  const AppThemeMode(this.storageValue, this.label);
 
   final String storageValue;
   final String label;
 
-  static AppAppearanceMode fromStorage(String? value) => switch (value) {
+  static AppThemeMode fromStorage(String? value) => switch (value) {
     'dark' => dark,
     'auto' => auto,
     'eink' => eink,
@@ -150,14 +150,13 @@ enum AppAppearanceMode {
 }
 
 /// Colours of the application chrome and the reading page. The reader follows
-/// this appearance so the whole app stays on one palette.
-class AppAppearance {
-  const AppAppearance({this.mode = AppAppearanceMode.light});
+/// this theme so the whole app stays on one palette.
+class AppTheme {
+  const AppTheme({this.mode = AppThemeMode.light});
 
-  final AppAppearanceMode mode;
+  final AppThemeMode mode;
 
-  AppAppearance copyWith({AppAppearanceMode? mode}) =>
-      AppAppearance(mode: mode ?? this.mode);
+  AppTheme copyWith({AppThemeMode? mode}) => AppTheme(mode: mode ?? this.mode);
 }
 
 class FsrsSettings {
@@ -309,15 +308,13 @@ class SettingsRepository {
     '${colorToStorage(appearance.focusColor)}',
   );
 
-  Stream<AppAppearance> watchAppAppearance() =>
-      watchAll().map(appAppearanceFromMap);
+  Stream<AppTheme> watchAppTheme() => watchAll().map(appThemeFromMap);
 
-  Future<AppAppearance> getAppAppearance() async =>
-      appAppearanceFromMap(await getAll());
+  Future<AppTheme> getAppTheme() async => appThemeFromMap(await getAll());
 
-  AppAppearance appAppearanceFromMap(Map<String, String> values) {
+  AppTheme appThemeFromMap(Map<String, String> values) {
     final stored = values['app_theme'] ?? _defaults['app_theme'];
-    return AppAppearance(mode: AppAppearanceMode.fromStorage(stored));
+    return AppTheme(mode: AppThemeMode.fromStorage(stored));
   }
 
   FsrsSettings fsrsSettingsFromMap(Map<String, String> values) {

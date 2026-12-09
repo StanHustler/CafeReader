@@ -15,7 +15,7 @@ CafeReader 是一个本地优先（Local-first）的英语阅读与词汇学习�
 - **词形还原与歧义处理**：内置 WordNet 3.0 词元词典，规则 + 不规则表 + 词典验证；支持 `saw` 这类多词条，并区分“当前出现位置 / 本书 / 全局词形关联”三种修正范围。
 - **FSRS 复习**：Learning 词条进入 FSRS-5 队列；评分 Again / Hard / Good / Easy，记录复习历史；复习不会自动把词标为 Known。
 - **Deck**：Learning、Known 两类，支持搜索、按书筛选、修改状态、查看释义与上下文。
-- **Dictionary**：独立导航页，常驻搜索框；内置 WordNet 3.0，支持导入 JSON / CSV / TSV 本地词典，以及添加按 `{word}` 模板查询的在线词典。结果按词典汇总，不按词性拆分；词典可启用、停用和删除。
+- **Dictionary**：位于 Settings → General，常驻搜索框；内置 WordNet 3.0，支持导入 JSON / CSV / TSV 本地词典，以及添加按 `{word}` 模板查询的在线词典。结果按词典汇总，不按词性拆分；词典可启用、停用和删除。
 - **`.cfr` 备份**：ZIP 容器，包含一致性 SQLite 快照、原始书文件、封面和所有学习数据；支持完整恢复与合并导入，带 SHA-256 与 ZIP Slip 校验。
 - **OneDrive 手动同步**：使用 Microsoft Graph App Folder；同步时下载远端快照并做实体级合并，再上传书籍文件与新的数据库快照。没有实时同步，也不依赖自建服务器。
 - **E-ink 模式**：高对比、无页面动画、无阴影、去除颜色依赖；Learning / Known 分别使用双下划线、无下划线区分，未保存的 New 词不加标记。

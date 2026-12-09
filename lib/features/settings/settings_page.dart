@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../app/providers.dart';
 import '../../core/design/app_theme.dart';
 import '../../core/design/page_layout.dart';
 import '../../data/repository/settings_repository.dart';
+import '../dictionary/dictionary_page.dart';
 import 'about_settings_page.dart';
 import 'data_settings_page.dart';
 import 'fsrs_settings_page.dart';
@@ -20,18 +20,7 @@ class SettingsPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final appearance =
-        ref.watch(appAppearanceProvider).valueOrNull ?? const AppAppearance();
-    final settings =
-        ref.watch(readerSettingsProvider).valueOrNull ?? const ReaderSettings();
-    final fsrs =
-        ref.watch(fsrsSettingsProvider).valueOrNull ?? const FsrsSettings();
-    final all = ref.watch(allSettingsProvider).valueOrNull ?? const {};
-    final lastSync = DateTime.tryParse(all['last_sync_at'] ?? '');
-    final oneDriveConnected = (all['onedrive_client_id'] ?? '')
-        .trim()
-        .isNotEmpty;
-
+    final theme = ref.watch(appThemeProvider).valueOrNull ?? const AppTheme();
     return PageScaffold(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -47,17 +36,22 @@ class SettingsPage extends ConsumerWidget {
             children: [
               SettingsValueTile(
                 icon: Icons.palette_outlined,
-                title: 'Appearance',
+                title: 'Theme',
                 value: '',
                 trailing: Padding(
                   padding: const EdgeInsets.only(left: 8),
-                  child: _AppearanceSelector(
-                    selected: appearance.mode,
+                  child: _ThemeSelector(
+                    selected: theme.mode,
                     onSelected: (mode) => ref
                         .read(settingsRepositoryProvider)
                         .set('app_theme', mode.storageValue),
                   ),
                 ),
+              ),
+              SettingsNavTile(
+                icon: Icons.translate_outlined,
+                title: 'Dictionary',
+                onTap: () => _push(context, const DictionaryPage()),
               ),
             ],
           ),
@@ -67,23 +61,16 @@ class SettingsPage extends ConsumerWidget {
               SettingsNavTile(
                 icon: Icons.text_fields,
                 title: 'Reading',
-                subtitle:
-                    '${settings.fontFamily} · '
-                    '${settings.fontSize.toStringAsFixed(0)} pt',
                 onTap: () => _push(context, const ReadingSettingsPage()),
               ),
               SettingsNavTile(
                 icon: Icons.auto_stories_outlined,
                 title: 'Vocabulary',
-                subtitle: settings.lemmatizerEnabled
-                    ? 'Dictionary lemmatization'
-                    : 'Surface forms only',
                 onTap: () => _push(context, const VocabularySettingsPage()),
               ),
               SettingsNavTile(
                 icon: Icons.border_style_outlined,
                 title: 'Mark',
-                subtitle: 'New, Learning and Known word styles, per appearance',
                 onTap: () => _push(context, const MarkSettingsPage()),
               ),
             ],
@@ -94,26 +81,16 @@ class SettingsPage extends ConsumerWidget {
               SettingsNavTile(
                 icon: Icons.school_outlined,
                 title: 'FSRS review',
-                subtitle:
-                    '${fsrs.dailyNewLimit} new · ${fsrs.dailyReviewLimit} reviews · '
-                    '${(fsrs.desiredRetention * 100).round()}% retention',
                 onTap: () => _push(context, const FsrsSettingsPage()),
               ),
               SettingsNavTile(
                 icon: Icons.storage_outlined,
                 title: 'Data',
-                subtitle:
-                    'Backups, .cfr restores, merges, CSV and dictionaries',
                 onTap: () => _push(context, const DataSettingsPage()),
               ),
               SettingsNavTile(
                 icon: Icons.cloud_outlined,
                 title: 'OneDrive',
-                subtitle: oneDriveConnected
-                    ? (lastSync == null
-                          ? 'Manual sync configured'
-                          : 'Last sync ${DateFormat.yMMMd().add_jm().format(lastSync.toLocal())}')
-                    : 'Not configured',
                 onTap: () => _push(context, const OneDriveSettingsPage()),
               ),
             ],
@@ -124,7 +101,6 @@ class SettingsPage extends ConsumerWidget {
               SettingsNavTile(
                 icon: Icons.info_outline,
                 title: 'About CafeReader',
-                subtitle: 'Version, licenses, privacy',
                 onTap: () => _push(context, const AboutSettingsPage()),
               ),
             ],
@@ -139,13 +115,13 @@ class SettingsPage extends ConsumerWidget {
   }
 }
 
-/// A compact four-way appearance selector that sits at the trailing edge of
-/// the Appearance row, like the value controls on other settings rows.
-class _AppearanceSelector extends StatelessWidget {
-  const _AppearanceSelector({required this.selected, required this.onSelected});
+/// A compact four-way theme selector that sits at the trailing edge of
+/// the Theme row, like the value controls on other settings rows.
+class _ThemeSelector extends StatelessWidget {
+  const _ThemeSelector({required this.selected, required this.onSelected});
 
-  final AppAppearanceMode selected;
-  final ValueChanged<AppAppearanceMode> onSelected;
+  final AppThemeMode selected;
+  final ValueChanged<AppThemeMode> onSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -160,7 +136,7 @@ class _AppearanceSelector extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          for (final mode in AppAppearanceMode.values)
+          for (final mode in AppThemeMode.values)
             Tooltip(
               message: mode.label,
               child: InkWell(
@@ -196,10 +172,10 @@ class _AppearanceSelector extends StatelessWidget {
     );
   }
 
-  static IconData _iconFor(AppAppearanceMode mode) => switch (mode) {
-    AppAppearanceMode.light => Icons.light_mode_outlined,
-    AppAppearanceMode.dark => Icons.dark_mode_outlined,
-    AppAppearanceMode.auto => Icons.brightness_auto_outlined,
-    AppAppearanceMode.eink => Icons.contrast,
+  static IconData _iconFor(AppThemeMode mode) => switch (mode) {
+    AppThemeMode.light => Icons.light_mode_outlined,
+    AppThemeMode.dark => Icons.dark_mode_outlined,
+    AppThemeMode.auto => Icons.brightness_auto_outlined,
+    AppThemeMode.eink => Icons.contrast,
   };
 }

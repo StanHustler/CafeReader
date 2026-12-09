@@ -4,7 +4,6 @@ import '../../core/design/app_theme.dart';
 import '../../core/design/page_layout.dart';
 import '../../core/platform/window_chrome.dart';
 import '../deck/deck_page.dart';
-import '../dictionary/dictionary_page.dart';
 import '../home/home_page.dart';
 import '../settings/settings_page.dart';
 
@@ -16,8 +15,7 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  static const int _dictionaryIndex = 2;
-  static const int _settingsIndex = 3;
+  static const int _settingsIndex = 2;
 
   int _index = 0;
 
@@ -29,19 +27,17 @@ class _AppShellState extends State<AppShell> {
       GlobalKey<NavigatorState>();
   final GlobalKey<NavigatorState> _deckNavigatorKey =
       GlobalKey<NavigatorState>();
-  final GlobalKey<NavigatorState> _dictionaryNavigatorKey =
-      GlobalKey<NavigatorState>();
   final GlobalKey<NavigatorState> _settingsNavigatorKey =
       GlobalKey<NavigatorState>();
 
   GlobalKey<NavigatorState> _navigatorFor(int index) => switch (index) {
     0 => _homeNavigatorKey,
     1 => _deckNavigatorKey,
-    2 => _dictionaryNavigatorKey,
     _ => _settingsNavigatorKey,
   };
 
-  /// Rail order: Home, Deck, Dictionary, Settings.
+  /// Rail order: Home, Deck, Settings. The dictionary lives inside
+  /// Settings → General instead of owning a destination.
   static const _destinations = [
     _Destination(
       label: 'Home',
@@ -54,19 +50,14 @@ class _AppShellState extends State<AppShell> {
       selectedIcon: Icons.style_rounded,
     ),
     _Destination(
-      label: 'Dictionary',
-      icon: Icons.translate_outlined,
-      selectedIcon: Icons.translate_rounded,
-    ),
-    _Destination(
       label: 'Settings',
       icon: Icons.tune_outlined,
       selectedIcon: Icons.tune_rounded,
     ),
   ];
 
-  /// Bottom bar order: Home, Deck, Dictionary, Settings.
-  static const _bottomOrder = <int>[0, 1, 2, 3];
+  /// Bottom bar order: Home, Deck, Settings.
+  static const _bottomOrder = <int>[0, 1, 2];
 
   void _selectTab(int index) {
     if (index == _index) {
@@ -89,11 +80,6 @@ class _AppShellState extends State<AppShell> {
         navigatorKey: _deckNavigatorKey,
         active: _index == 1,
         builder: (_) => const DeckPage(),
-      ),
-      _TabFlow(
-        navigatorKey: _dictionaryNavigatorKey,
-        active: _index == _dictionaryIndex,
-        builder: (_) => const DictionaryPage(),
       ),
       _TabFlow(
         navigatorKey: _settingsNavigatorKey,

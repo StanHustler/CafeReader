@@ -8,12 +8,15 @@ import '../../app/providers.dart';
 import '../../core/design/app_theme.dart';
 import '../../core/design/page_layout.dart';
 import '../../core/design/page_pager.dart';
+import '../../core/design/subpage.dart';
 import '../../data/repository/dictionary_repository.dart';
 import 'dictionary_icon.dart';
 import 'dictionary_manager_sheet.dart';
 
-/// The Dictionary destination.
+/// The dictionary lookup page.
 ///
+/// It is reached from Settings → General rather than owning a navigation
+/// destination, so it renders as a settings sub-page with a back button.
 /// A persistent search box sits above a paged list. Each enabled dictionary
 /// contributes one combined result row: meanings are merged and parts of
 /// speech are not split into separate entries.
@@ -179,167 +182,150 @@ class _DictionaryPageState extends ConsumerState<DictionaryPage> {
   @override
   Widget build(BuildContext context) {
     final palette = CafePalette.of(context);
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final compact = constraints.maxWidth < 700;
-            final column = PageColumn.fit(constraints.maxWidth);
-            final horizontal = column.contentInset;
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                horizontal,
-                PageGeometry.top,
-                horizontal,
-                0,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Dictionary',
-                          style: Theme.of(context).textTheme.displayMedium
-                              ?.copyWith(
-                                fontSize: compact ? 30 : 36,
-                                letterSpacing: -0.8,
-                                color: palette.ink,
-                              ),
-                        ),
-                      ),
-                      BubbleBar(
-                        children: [
-                          BubbleIconButton(
-                            icon: Icons.add_rounded,
-                            tooltip: 'Add dictionary',
-                            onTap: _openAdd,
-                          ),
-                          BubbleIconButton(
-                            icon: Icons.tune_rounded,
-                            tooltip: 'Manage dictionaries',
-                            onTap: _openManager,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  BubbleSearchField(
-                    controller: _searchController,
-                    focusNode: _searchFocus,
-                    hintText: 'Look up a word',
-                    query: _query,
-                    onChanged: _onQueryChanged,
-                    onClear: _clearQuery,
-                  ),
-                  const SizedBox(height: 14),
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, inner) {
-                        final rows = math.max(
-                          1,
-                          ((inner.maxHeight - _pagerRoom) / _rowExtent).floor(),
-                        );
-                        final pageCount = _results.isEmpty
-                            ? 1
-                            : ((_results.length + rows - 1) ~/ rows);
-                        final pageIndex = _page.clamp(0, pageCount - 1);
-                        final pageResults = _results
-                            .skip(pageIndex * rows)
-                            .take(rows)
-                            .toList(growable: false);
+    return SubpageScaffold(
+      title: 'Dictionary',
+      scrollable: false,
+      headerInColumn: true,
+      actions: [
+        BubbleBar(
+          children: [
+            BubbleIconButton(
+              icon: Icons.add_rounded,
+              tooltip: 'Add dictionary',
+              onTap: _openAdd,
+            ),
+            BubbleIconButton(
+              icon: Icons.tune_rounded,
+              tooltip: 'Manage dictionaries',
+              onTap: _openManager,
+            ),
+          ],
+        ),
+      ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final column = PageColumn.fit(constraints.maxWidth);
+          final horizontal = column.contentInset;
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              horizontal,
+              PageGeometry.top,
+              horizontal,
+              0,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                BubbleSearchField(
+                  controller: _searchController,
+                  focusNode: _searchFocus,
+                  hintText: 'Look up a word',
+                  query: _query,
+                  onChanged: _onQueryChanged,
+                  onClear: _clearQuery,
+                ),
+                const SizedBox(height: 14),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, inner) {
+                      final rows = math.max(
+                        1,
+                        ((inner.maxHeight - _pagerRoom) / _rowExtent).floor(),
+                      );
+                      final pageCount = _results.isEmpty
+                          ? 1
+                          : ((_results.length + rows - 1) ~/ rows);
+                      final pageIndex = _page.clamp(0, pageCount - 1);
+                      final pageResults = _results
+                          .skip(pageIndex * rows)
+                          .take(rows)
+                          .toList(growable: false);
 
-                        final Widget body;
-                        if (_searching) {
-                          body = const Center(
-                            child: CircularProgressIndicator(),
-                          );
-                        } else if (_query.isEmpty) {
-                          body = const _DictionaryMessage(
-                            icon: Icons.translate,
-                            title: 'Look up a word',
-                            body:
-                                'Type a word above to see one combined result '
-                                'from every enabled dictionary.',
-                          );
-                        } else if (_searchError != null) {
-                          body = _DictionaryMessage(
-                            icon: Icons.error_outline,
-                            title: 'Could not search',
-                            body: _searchError!,
-                          );
-                        } else if (_results.isEmpty) {
-                          body = _DictionaryMessage(
-                            icon: Icons.search_off,
-                            title: 'No entry for “$_query”',
-                            body:
-                                'No enabled dictionary has a translation for '
-                                'this word. Check the spelling or add another '
-                                'source from the + button.',
-                          );
-                        } else {
-                          body = Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              for (
-                                var index = 0;
-                                index < pageResults.length;
-                                index++
-                              )
-                                SizedBox(
-                                  height: _rowExtent,
-                                  child: Column(
-                                    children: [
-                                      Expanded(
-                                        child: Align(
-                                          alignment: Alignment.topCenter,
-                                          child: ConstrainedBox(
-                                            constraints: const BoxConstraints(
-                                              maxWidth:
-                                                  PageGeometry.innerMaxWidth,
-                                            ),
-                                            child: _DictionaryResultRow(
-                                              result: pageResults[index],
-                                            ),
+                      final Widget body;
+                      if (_searching) {
+                        body = const Center(child: CircularProgressIndicator());
+                      } else if (_query.isEmpty) {
+                        body = const _DictionaryMessage(
+                          icon: Icons.translate,
+                          title: 'Look up a word',
+                          body:
+                              'Type a word above to see one combined result '
+                              'from every enabled dictionary.',
+                        );
+                      } else if (_searchError != null) {
+                        body = _DictionaryMessage(
+                          icon: Icons.error_outline,
+                          title: 'Could not search',
+                          body: _searchError!,
+                        );
+                      } else if (_results.isEmpty) {
+                        body = _DictionaryMessage(
+                          icon: Icons.search_off,
+                          title: 'No entry for “$_query”',
+                          body:
+                              'No enabled dictionary has a translation for '
+                              'this word. Check the spelling or add another '
+                              'source from the + button.',
+                        );
+                      } else {
+                        body = Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (
+                              var index = 0;
+                              index < pageResults.length;
+                              index++
+                            )
+                              SizedBox(
+                                height: _rowExtent,
+                                child: Column(
+                                  children: [
+                                    Expanded(
+                                      child: Align(
+                                        alignment: Alignment.topCenter,
+                                        child: ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            maxWidth:
+                                                PageGeometry.innerMaxWidth,
+                                          ),
+                                          child: _DictionaryResultRow(
+                                            result: pageResults[index],
                                           ),
                                         ),
                                       ),
-                                      if (index < pageResults.length - 1)
-                                        Divider(
-                                          height: 1,
-                                          thickness: 1,
-                                          color: palette.line,
-                                        ),
-                                    ],
-                                  ),
+                                    ),
+                                    if (index < pageResults.length - 1)
+                                      Divider(
+                                        height: 1,
+                                        thickness: 1,
+                                        color: palette.line,
+                                      ),
+                                  ],
                                 ),
-                            ],
-                          );
-                        }
-
-                        return PageFlipOverlay(
-                          pageIndex: pageIndex,
-                          pageCount: pageCount,
-                          onPrevious: pageIndex > 0
-                              ? () => setState(() => _page = pageIndex - 1)
-                              : null,
-                          onNext: pageIndex < pageCount - 1
-                              ? () => setState(() => _page = pageIndex + 1)
-                              : null,
-                          right: 0,
-                          child: body,
+                              ),
+                          ],
                         );
-                      },
-                    ),
+                      }
+
+                      return PageFlipOverlay(
+                        pageIndex: pageIndex,
+                        pageCount: pageCount,
+                        onPrevious: pageIndex > 0
+                            ? () => setState(() => _page = pageIndex - 1)
+                            : null,
+                        onNext: pageIndex < pageCount - 1
+                            ? () => setState(() => _page = pageIndex + 1)
+                            : null,
+                        right: 0,
+                        child: body,
+                      );
+                    },
                   ),
-                ],
-              ),
-            );
-          },
-        ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

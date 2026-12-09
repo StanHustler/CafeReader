@@ -615,14 +615,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     final settings =
         ref.watch(readerSettingsProvider).valueOrNull ?? const ReaderSettings();
     _syncVolumeKeys(settings.volumeKeysTurnPages);
-    // The reading page follows the app appearance, including e-ink mode.
-    final appearance =
-        ref.watch(appAppearanceProvider).valueOrNull ?? const AppAppearance();
-    final eink = appearance.mode == AppAppearanceMode.eink;
+    // The reading page follows the app theme, including e-ink mode.
+    final theme = ref.watch(appThemeProvider).valueOrNull ?? const AppTheme();
+    final eink = theme.mode == AppThemeMode.eink;
     final platformBrightness = MediaQuery.platformBrightnessOf(context);
-    final useDark = switch (appearance.mode) {
-      AppAppearanceMode.dark => true,
-      AppAppearanceMode.auto => platformBrightness == Brightness.dark,
+    final useDark = switch (theme.mode) {
+      AppThemeMode.dark => true,
+      AppThemeMode.auto => platformBrightness == Brightness.dark,
       _ => false,
     };
     final readerTheme = CafeTheme.build(

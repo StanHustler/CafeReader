@@ -12,15 +12,14 @@ class CafeReaderApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // One appearance covers the shell and the reading page.
-    final appearance =
-        ref.watch(appAppearanceProvider).valueOrNull ?? const AppAppearance();
-    final eink = appearance.mode == AppAppearanceMode.eink;
-    final themeMode = switch (appearance.mode) {
-      AppAppearanceMode.light => ThemeMode.light,
-      AppAppearanceMode.dark => ThemeMode.dark,
-      AppAppearanceMode.auto => ThemeMode.system,
-      AppAppearanceMode.eink => ThemeMode.light,
+    // One theme covers the shell and the reading page.
+    final theme = ref.watch(appThemeProvider).valueOrNull ?? const AppTheme();
+    final eink = theme.mode == AppThemeMode.eink;
+    final themeMode = switch (theme.mode) {
+      AppThemeMode.light => ThemeMode.light,
+      AppThemeMode.dark => ThemeMode.dark,
+      AppThemeMode.auto => ThemeMode.system,
+      AppThemeMode.eink => ThemeMode.light,
     };
     return MaterialApp(
       title: 'CafeReader',

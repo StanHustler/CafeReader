@@ -84,12 +84,17 @@ void main() {
 
     expect(find.text('My Books'), findsOneWidget);
 
-    // Dictionary is a first-class destination with a persistent search and
-    // separate add and settings bubbles.
-    await tester.tap(find.byIcon(Icons.translate_outlined));
+    // The dictionary no longer owns a destination; it is opened from
+    // Settings → General and renders as a sub-page with a persistent search
+    // and separate add and settings bubbles.
+    await tester.tap(find.byIcon(Icons.tune_outlined));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Dictionary'), findsWidgets);
+    expect(find.text('Settings'), findsWidgets);
+
+    await tester.tap(find.text('Dictionary'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Look up a word'), findsWidgets);
 
     await tester.tap(find.byTooltip('Add dictionary'));
