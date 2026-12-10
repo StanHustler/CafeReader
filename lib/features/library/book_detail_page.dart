@@ -32,9 +32,6 @@ class _BookDetailPageState extends ConsumerState<BookDetailPage> {
   /// One chapter row plus its divider.
   static const double _chapterRowExtent = 64;
 
-  /// Space kept clear at the bottom for the floating pager.
-  static const double _pagerRoom = 64;
-
   /// Room for the Chapters heading above the rows.
   static const double _chapterHeaderRoom = 44;
 
@@ -144,7 +141,7 @@ class _BookDetailPageState extends ConsumerState<BookDetailPage> {
                   builder: (context, inner) {
                     final rows = math.max(
                       1,
-                      ((inner.maxHeight - _pagerRoom - _chapterHeaderRoom) /
+                      ((inner.maxHeight - _chapterHeaderRoom) /
                               _chapterRowExtent)
                           .floor(),
                     );
@@ -379,10 +376,7 @@ class _BookHero extends StatelessWidget {
                     spacing: 8,
                     runSpacing: 8,
                     crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      readButton,
-                      ?aboutButton,
-                    ],
+                    children: [readButton, ?aboutButton],
                   ),
                 ],
               ),
@@ -429,10 +423,7 @@ class _BookStats extends StatelessWidget {
             ),
             _BookStatRule(color: palette.line),
             Expanded(
-              child: _BookStat(
-                value: formatCount(stats.known),
-                label: 'Known',
-              ),
+              child: _BookStat(value: formatCount(stats.known), label: 'Known'),
             ),
           ],
         ),

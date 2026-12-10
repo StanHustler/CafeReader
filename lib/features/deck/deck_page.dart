@@ -33,9 +33,6 @@ class _DeckPageState extends ConsumerState<DeckPage> {
   /// them can be sized against the viewport without scrolling.
   static const double _rowExtent = 86;
 
-  /// Space kept clear at the bottom for the floating pager.
-  static const double _pagerRoom = 64;
-
   @override
   void dispose() {
     _searchController.dispose();
@@ -151,7 +148,7 @@ class _DeckPageState extends ConsumerState<DeckPage> {
                       builder: (context, inner) {
                         final rows = math.max(
                           1,
-                          ((inner.maxHeight - _pagerRoom) / _rowExtent).floor(),
+                          (inner.maxHeight / _rowExtent).floor(),
                         );
                         final items = deckAsync.valueOrNull;
                         final pageCount = items == null || items.isEmpty

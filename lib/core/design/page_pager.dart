@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
+import 'shell_pager.dart';
 
 /// The shared page-turner used by every non-settings screen.
 ///
@@ -258,7 +259,12 @@ class BubbleSearchField extends StatelessWidget {
 ///
 /// Every screen uses the same overlay, so the pager keeps one position and one
 /// look while the page beneath it changes.
-class PageFlipOverlay extends StatelessWidget {
+///
+/// When the app shell hosts pagers in its navigation chrome (a [ShellPagerScope]
+/// and a [ShellTabScope] are in scope), the child is returned unchanged and the
+/// pager state is published to the shell instead. Pages that are rendered on
+/// their own — tests, for example — keep the floating capsule.
+class PageFlipOverlay extends StatefulWidget {
   const PageFlipOverlay({
     super.key,
     required this.child,
@@ -279,20 +285,81 @@ class PageFlipOverlay extends StatelessWidget {
   final double bottom;
 
   @override
+  State<PageFlipOverlay> createState() => _PageFlipOverlayState();
+}
+
+class _PageFlipOverlayState extends State<PageFlipOverlay> {
+  ShellPagerController? _controller;
+  ShellPagerEntry? _entry;
+  int? _tabIndex;
+
+  ShellPagerData get _data => ShellPagerData(
+    pageIndex: widget.pageIndex,
+    pageCount: widget.pageCount,
+    onPrevious: widget.onPrevious,
+    onNext: widget.onNext,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final controller = ShellPagerScope.maybeOf(context);
+    final tabIndex = ShellTabScope.maybeOf(context);
+    if (controller == null || tabIndex == null) {
+      _detach();
+      return;
+    }
+    if (controller != _controller || tabIndex != _tabIndex) {
+      _detach();
+      _controller = controller;
+      _tabIndex = tabIndex;
+      _entry = controller.register(tabIndex, _data);
+      return;
+    }
+    final entry = _entry;
+    if (entry != null) controller.update(entry, _data);
+  }
+
+  @override
+  void didUpdateWidget(covariant PageFlipOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final controller = _controller;
+    final entry = _entry;
+    if (controller != null && entry != null) controller.update(entry, _data);
+  }
+
+  @override
+  void dispose() {
+    _detach();
+    super.dispose();
+  }
+
+  void _detach() {
+    _entry?.dispose();
+    _entry = null;
+    _controller = null;
+    _tabIndex = null;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (_entry != null) return widget.child;
     return Stack(
       fit: StackFit.expand,
       children: [
-        child,
+        widget.child,
         Align(
           alignment: Alignment.bottomRight,
           child: Padding(
-            padding: EdgeInsets.only(right: right, bottom: bottom),
+            padding: EdgeInsets.only(
+              right: widget.right,
+              bottom: widget.bottom,
+            ),
             child: PageFlipBar(
-              pageIndex: pageIndex,
-              pageCount: pageCount,
-              onPrevious: onPrevious,
-              onNext: onNext,
+              pageIndex: widget.pageIndex,
+              pageCount: widget.pageCount,
+              onPrevious: widget.onPrevious,
+              onNext: widget.onNext,
             ),
           ),
         ),

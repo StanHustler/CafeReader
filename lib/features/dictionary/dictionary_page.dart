@@ -29,7 +29,6 @@ class DictionaryPage extends ConsumerStatefulWidget {
 
 class _DictionaryPageState extends ConsumerState<DictionaryPage> {
   static const double _rowExtent = 104;
-  static const double _pagerRoom = 64;
 
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
@@ -230,7 +229,7 @@ class _DictionaryPageState extends ConsumerState<DictionaryPage> {
                     builder: (context, inner) {
                       final rows = math.max(
                         1,
-                        ((inner.maxHeight - _pagerRoom) / _rowExtent).floor(),
+                        (inner.maxHeight / _rowExtent).floor(),
                       );
                       final pageCount = _results.isEmpty
                           ? 1

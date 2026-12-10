@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../core/design/app_theme.dart';
 import '../../core/design/page_layout.dart';
+import '../../core/design/page_pager.dart';
+import '../../core/design/shell_pager.dart';
 import '../../core/platform/window_chrome.dart';
 import '../deck/deck_page.dart';
 import '../home/home_page.dart';
@@ -16,6 +18,11 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   static const int _settingsIndex = 2;
+
+  /// Collects the pager of every page so the chrome can draw it: at the bottom
+  /// of the sidebar on wide windows, to the right of Settings in the bottom
+  /// bar on narrow ones.
+  final ShellPagerController _pager = ShellPagerController();
 
   int _index = 0;
 
@@ -66,6 +73,13 @@ class _AppShellState extends State<AppShell> {
       return;
     }
     setState(() => _index = index);
+    _pager.activeTab = index;
+  }
+
+  @override
+  void dispose() {
+    _pager.dispose();
+    super.dispose();
   }
 
   @override
@@ -73,16 +87,19 @@ class _AppShellState extends State<AppShell> {
     final pages = [
       _TabFlow(
         navigatorKey: _homeNavigatorKey,
+        tabIndex: 0,
         active: _index == 0,
         builder: (_) => const HomePage(),
       ),
       _TabFlow(
         navigatorKey: _deckNavigatorKey,
+        tabIndex: 1,
         active: _index == 1,
         builder: (_) => const DeckPage(),
       ),
       _TabFlow(
         navigatorKey: _settingsNavigatorKey,
+        tabIndex: _settingsIndex,
         active: _index == _settingsIndex,
         builder: (_) => const SettingsPage(),
       ),
@@ -96,34 +113,39 @@ class _AppShellState extends State<AppShell> {
         child: IndexedStack(index: _index, children: pages),
       ),
     );
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final showSidebar = constraints.maxWidth >= 900;
-        if (!showSidebar) {
-          return Scaffold(
-            body: body,
-            bottomNavigationBar: _BottomBar(
-              index: _index,
-              destinations: _destinations,
-              order: _bottomOrder,
-              onSelected: _selectTab,
-            ),
-          );
-        }
-        return Scaffold(
-          body: Row(
-            children: [
-              _Sidebar(
+    return ShellPagerScope(
+      controller: _pager,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final showSidebar = constraints.maxWidth >= 900;
+          if (!showSidebar) {
+            return Scaffold(
+              body: body,
+              bottomNavigationBar: _BottomBar(
                 index: _index,
                 destinations: _destinations,
+                order: _bottomOrder,
                 onSelected: _selectTab,
-                topInset: desktopTitleBarInset,
+                pagerController: _pager,
               ),
-              Expanded(child: body),
-            ],
-          ),
-        );
-      },
+            );
+          }
+          return Scaffold(
+            body: Row(
+              children: [
+                _Sidebar(
+                  index: _index,
+                  destinations: _destinations,
+                  onSelected: _selectTab,
+                  topInset: desktopTitleBarInset,
+                  pagerController: _pager,
+                ),
+                Expanded(child: body),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -133,23 +155,30 @@ class _AppShellState extends State<AppShell> {
 class _TabFlow extends StatelessWidget {
   const _TabFlow({
     required this.navigatorKey,
+    required this.tabIndex,
     required this.active,
     required this.builder,
   });
 
   final GlobalKey<NavigatorState> navigatorKey;
+
+  /// Index of this tab in the shell, used to attribute pager registrations.
+  final int tabIndex;
   final bool active;
   final WidgetBuilder builder;
 
   @override
   Widget build(BuildContext context) {
-    return NavigatorPopHandler<Object?>(
-      enabled: active,
-      onPopWithResult: (result) => navigatorKey.currentState!.pop(result),
-      child: Navigator(
-        key: navigatorKey,
-        onGenerateRoute: (settings) =>
-            MaterialPageRoute<void>(builder: builder, settings: settings),
+    return ShellTabScope(
+      index: tabIndex,
+      child: NavigatorPopHandler<Object?>(
+        enabled: active,
+        onPopWithResult: (result) => navigatorKey.currentState!.pop(result),
+        child: Navigator(
+          key: navigatorKey,
+          onGenerateRoute: (settings) =>
+              MaterialPageRoute<void>(builder: builder, settings: settings),
+        ),
       ),
     );
   }
@@ -173,12 +202,14 @@ class _Sidebar extends StatelessWidget {
     required this.destinations,
     required this.onSelected,
     required this.topInset,
+    required this.pagerController,
   });
 
   final int index;
   final List<_Destination> destinations;
   final ValueChanged<int> onSelected;
   final double topInset;
+  final ShellPagerController pagerController;
 
   @override
   Widget build(BuildContext context) {
@@ -212,6 +243,14 @@ class _Sidebar extends StatelessWidget {
                   color: palette.inkMuted,
                 ),
               ),
+            ),
+            // The pager belongs to the navigation chrome: at the bottom of the
+            // sidebar, where the content pane cannot cover it.
+            const Spacer(),
+            _NavPager(
+              controller: pagerController,
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
+              alignment: Alignment.centerLeft,
             ),
           ],
         ),
@@ -282,12 +321,14 @@ class _BottomBar extends StatelessWidget {
     required this.destinations,
     required this.order,
     required this.onSelected,
+    required this.pagerController,
   });
 
   final int index;
   final List<_Destination> destinations;
   final List<int> order;
   final ValueChanged<int> onSelected;
+  final ShellPagerController pagerController;
 
   @override
   Widget build(BuildContext context) {
@@ -311,10 +352,55 @@ class _BottomBar extends StatelessWidget {
                     onTap: () => onSelected(i),
                   ),
                 ),
+              // The pager sits to the right of the last destination (Settings)
+              // when the bottom bar is the shell's navigation.
+              _NavPager(
+                controller: pagerController,
+                padding: const EdgeInsets.only(right: 10, left: 2),
+              ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Draws the pager of the active tab inside the navigation chrome.
+///
+/// Renders nothing when that tab's page has no pager (Settings itself, for
+/// example), so the chrome keeps its normal layout.
+class _NavPager extends StatelessWidget {
+  const _NavPager({
+    required this.controller,
+    this.padding = EdgeInsets.zero,
+    this.alignment = Alignment.center,
+  });
+
+  final ShellPagerController controller;
+  final EdgeInsetsGeometry padding;
+  final AlignmentGeometry alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final data = controller.activeData;
+        if (data == null) return const SizedBox.shrink();
+        return Padding(
+          padding: padding,
+          child: Align(
+            alignment: alignment,
+            child: PageFlipBar(
+              pageIndex: data.pageIndex,
+              pageCount: data.pageCount,
+              onPrevious: data.onPrevious,
+              onNext: data.onNext,
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -334,26 +420,19 @@ class _BottomItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = CafePalette.of(context);
     final color = selected ? palette.ink : palette.inkMuted;
-    return InkWell(
-      onTap: onTap,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
+    // The bottom bar is icon-only; the tooltip keeps the destination's name
+    // discoverable.
+    return Tooltip(
+      message: destination.label,
+      child: InkWell(
+        onTap: onTap,
+        child: Center(
+          child: Icon(
             selected ? destination.selectedIcon : destination.icon,
             size: 22,
             color: color,
           ),
-          const SizedBox(height: 2),
-          Text(
-            destination.label,
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-              color: color,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

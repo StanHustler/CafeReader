@@ -97,9 +97,6 @@ class LibraryBookGrid extends ConsumerStatefulWidget {
 class _LibraryBookGridState extends ConsumerState<LibraryBookGrid> {
   int _page = 0;
 
-  /// Space kept clear at the bottom for the floating pager.
-  static const double _pagerRoom = 64;
-
   @override
   void didUpdateWidget(covariant LibraryBookGrid oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -166,10 +163,10 @@ class _LibraryBookGridState extends ConsumerState<LibraryBookGrid> {
             Expanded(
               child: LayoutBuilder(
                 builder: (context, inner) {
-                  // Whole rows that fit above the floating pager.
+                  // Whole rows that fit in the content pane.
                   final rows = math.max(
                     1,
-                    ((inner.maxHeight - _pagerRoom + _gridMainSpacing) /
+                    ((inner.maxHeight + _gridMainSpacing) /
                             (_bookCardHeight + _gridMainSpacing))
                         .floor(),
                   );
@@ -290,12 +287,7 @@ class _LibraryBookGridState extends ConsumerState<LibraryBookGrid> {
                     }
 
                     body = Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        horizontal,
-                        0,
-                        horizontal,
-                        _pagerRoom,
-                      ),
+                      padding: EdgeInsets.symmetric(horizontal: horizontal),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
